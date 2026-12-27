@@ -58,6 +58,7 @@ The sources can revise their history, so a new download may change the results s
 
 ## Folders
 
+* `presentation.mp4`: the video presentation of the project
 * `code/`: the notebooks and modules
 * `data/` and `figures/`: filled by the notebooks. Only the saved results of notebooks 11 and 12 are in the repository.
 
