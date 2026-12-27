@@ -1,0 +1,9 @@
+comparison,average gain %,funds improved,funds significant alone (p x 10 < 0.05),"all funds together, p",p x 8
+"1. VIX, against past prices",5.980937027696532,10,10,2.0342567114671043e-06,1.6274053691736834e-05
+"2. VIX + credit, against VIX",0.050760369737523625,6,0,0.9618812104852885,1.0
+"3. all four sentiment series, against past prices",6.297677840524628,10,8,4.388073965067121e-06,3.510459172053697e-05
+"4. fear and greed index, against past prices",2.0720166629099226,10,7,9.497176374507102e-08,7.597741099605682e-07
+"5. shared mix, against the same mix without sentiment",4.329397082961117,10,5,0.00014150338211359095,0.0011320270569087276
+"6. personal mix, against the same mix without sentiment",4.597388171759373,10,6,3.2205648232491455e-05,0.00025764518585993164
+"7. personal mix, against shared mix",-0.019924164085752816,4,0,0.9395216238973686,1.0
+"8. LSTM, against linear regression with the same inputs",1.4820161999289694,7,1,0.05636936784666351,0.45095494277330805
