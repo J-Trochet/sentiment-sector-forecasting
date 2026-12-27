@@ -1,0 +1,564 @@
+% Paper for Advanced Data Analytics, HEC Lausanne, autumn 2026.
+% Based on the SIAM article template (class siamart171218). It replaces ex_article.tex.
+% ex_shared.tex and ex_supplement.tex are no longer needed.
+\documentclass[onefignum,onetabnum]{siamart171218}
+
+\usepackage{amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{microtype}  % finer spacing between letters and words
+\usepackage{enumitem}   % compact lists
+\usepackage{xurl}       % lets long web addresses break across lines
+\graphicspath{{./}{figures/}}
+
+% ---- Look of the paper
+% Centre the text on the page, with the text size of the SIAM class
+\usepackage[text={\textwidth,\textheight}, centering]{geometry}
+\definecolor{navy}{HTML}{1F3B63}
+\setlist{leftmargin=2em, beginpenalty=10000, itemsep=2pt, topsep=4pt, parsep=0pt}
+\setlength{\belowcaptionskip}{6pt}
+\renewcommand{\arraystretch}{1.12}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+% Explanations under a table
+\newcommand{\tablenotes}[1]{\par\vspace{5pt}\begin{minipage}{\textwidth}\footnotesize #1\end{minipage}}
+
+\headers{Market sentiment, risk and US sectors}{Jean Trochet}
+
+\title{Does market sentiment help forecast risk, and which US sectors are most sensitive to it?}
+
+\author{Jean Trochet\thanks{HEC Lausanne, University of Lausanne. Semester project for
+Advanced Data Analytics, autumn 2026.}}
+
+\ifpdf
+\hypersetup{
+  pdftitle={Does market sentiment help forecast risk, and which US sectors are most sensitive to it?},
+  pdfauthor={Jean Trochet}
+}
+\fi
+
+\begin{document}
+\hypersetup{colorlinks=true, linkcolor=navy, citecolor=navy, urlcolor=navy}
+\emergencystretch=2em
+
+\maketitle
+
+\begin{abstract}
+  Sentiment is often said to drive markets. This paper asks whether it adds information to past
+  prices when forecasting the next trading day, for the S\&P 500 and the nine original US sector
+  funds, with daily data from 1999 to 2025. Sentiment is approximated mainly by the VIX, together
+  with corporate bond prices, economic policy uncertainty and a news score. Models are chosen on
+  2007 to 2018 and then tested once on 2019 to 2025. In the development years, adding the VIX to
+  a regression on past volatility removes 6.9\% of the squared error of volatility forecasts on
+  average, and the gain is positive for all ten funds. In these years, it is largest for the S\&P 500, financials
+  and consumer discretionary, and smallest for energy and utilities. For the direction of prices,
+  no method beats the simple forecast that prices always go up. The final test confirms both results:
+  the VIX removes 6.0\% of the error, again with a gain for all ten funds, and always saying ``up'' remains
+  the best forecast of direction. The order of the sectors is less stable: consumer discretionary falls from second to
+  sixth of the nine sectors.
+\end{abstract}
+
+\begin{keywords}
+  market sentiment, volatility forecasting, VIX, sector funds, out-of-sample testing
+\end{keywords}
+
+\begin{AMS}
+  62P05, 62M20, 91G70
+\end{AMS}
+
+% ==================================================================
+\section{Introduction}
+\label{sec:introduction}
+
+This project started from an observation about cryptocurrencies. As more people have come to know them and invest in
+them, their prices have seemed to depend on sentiment more than on anything else. A recent example is 3 December 2026.
+Bitcoin fell by more than 8\% to about \$51{,}000 after the US National Security Agency called for encryption that
+resists quantum computers, although the experts quoted in the press saw no immediate threat
+\cite{Fortune2026,CoinDesk2026}. Such an event does not prove that sentiment moves prices, and forced sales and
+higher interest rates also played a part. It does, however, raise the question behind this paper. The author is also very
+interested in traditional financial markets, and the aim is to find out whether the same is true there.
+
+Company shares have fundamentals, such as sales and profits, that should explain what they are worth. The author
+therefore expected a weaker link with sentiment than for cryptocurrencies, and differences between sectors. Economic intuition
+suggests that technology should react the most, because much of its value depends on distant and uncertain profits.
+Consumer staples should react the least, because people buy food and household products in good and bad times.
+
+The paper tests these ideas with forecasts of the next trading day. If sentiment matters beyond what prices already
+show, a model that knows today's sentiment should do better than one that only knows past prices. There are two targets:
+\emph{how much} the price will move (volatility) and \emph{which way} (up or down). Sentiment was
+expected to help to some extent with both. The results are mainly useful to an investor who wants to adapt the size of a position to the
+risk expected for the next day.
+
+% ==================================================================
+\section{The research question and the relevant literature}
+\label{sec:question}
+
+The research question is: \emph{does market sentiment help forecast risk, and which US sectors are most sensitive to
+it?} In short: does sentiment help, in which sectors, and does it hold in practice? ``In practice'' means on years that
+played no part in building the models. There are three hypotheses:
+\begin{enumerate}
+  \item sentiment improves forecasts of volatility and direction,
+  \item the improvement is larger in stressed markets,
+  \item sectors differ in their sensitivity.
+\end{enumerate}
+
+\textbf{Sentiment and prices.} Baker and Wurgler \cite{BakerWurgler2006} predict that sentiment matters most for shares
+whose value is subjective and which are difficult to arbitrage, which is a reason to expect differences between sectors.
+Tetlock \cite{Tetlock2007} finds that high pessimism in a daily newspaper column is followed by downward pressure on
+prices and then by a return to fundamentals. Newspapers are also the source of the policy uncertainty index of Baker, Bloom
+and Davis \cite{BakerBloomDavis2016} and of the news score of Shapiro, Sudhof and Wilson \cite{ShapiroSudhofWilson2022}.
+
+\textbf{Forecasting.} Volatility is persistent, and Corsi \cite{Corsi2009} captures this with a simple regression on past
+volatility over a day, a week and a month. This is the benchmark here. Whether option prices add information to past
+returns has been studied for example by Blair, Poon and Taylor \cite{BlairPoonTaylor2001}. Direction is harder: Welch and
+Goyal \cite{WelchGoyal2008} conclude that many variables proposed to predict the equity premium would not have helped an
+investor at the time.
+
+\textbf{What the VIX measures.} Whaley \cite{Whaley2000} calls the VIX the ``investor fear gauge''. It is calculated from
+S\&P 500 options and measures the volatility expected over the next 30 days, and not only fear. Bekaert and Hoerova
+\cite{BekaertHoerova2014} split its square into the expected variance of returns and a premium that investors pay
+for protection. This project uses the VIX to \emph{approximate} sentiment. A gain from the VIX shows that the options
+market knows something that past prices do not show. It does not prove that mood moves prices.
+
+% ==================================================================
+\section{The methodology applied}
+\label{sec:methodology}
+
+\subsection{Volatility}
+
+Volatility is estimated from the open, high, low and close prices of each day, the most precise daily information
+available. With $O_t$, $H_t$, $L_t$ and $C_t$ in logarithms, the variance of day $t$ is
+\begin{equation}\label{eq:variance}
+  v_t = (O_t - C_{t-1})^2 + \tfrac{1}{2}(H_t - L_t)^2 - (2\ln 2 - 1)(C_t - O_t)^2 .
+\end{equation}
+The first term is the overnight move, and the others are the estimator of Garman and Klass \cite{GarmanKlass1980}. A fund
+that swings by 3\% and ends the day unchanged had a risky day, but its closing price does not show it. Each fund $i$ has
+its own linear regression,
+\begin{equation}\label{eq:regression}
+  \ln v_{i,t+1} = \alpha_i + \sum_{h \in \{1,5,22\}} \beta_{i,h}\, \ln \bar v^{(h)}_{i,t}
+  + \sum_{h \in \{1,5,22\}} \gamma_{i,h}\, \ln \bar v^{(h)}_{m,t}
+  + \delta_i' s_t + \varepsilon_{i,t+1} ,
+\end{equation}
+where $\bar v^{(h)}$ is the average variance over the last $h$ trading days, $m$ is the market (the SPY fund) and $s_t$
+contains the sentiment series. Without $\delta_i' s_t$, this is the \emph{past prices} benchmark. It includes market
+volatility, so that the VIX cannot look useful only because it reflects market-wide risk. The main score is the
+\emph{gain}: the percentage of the benchmark's squared error that disappears when indicators are added. A negative gain
+means that they hurt.
+
+Four extensions use the same inputs:
+\begin{itemize}
+  \item \textbf{Ridge regression} limits large weights.
+  \item \textbf{Principal component analysis (PCA)} merges the sentiment series into one index.
+  \item \textbf{Mixes} combine sentiment with moving averages, MACD, RSI, Bollinger Bands, volume and a fear and greed
+  style index. Cross-validation picks one of 256 combinations, either \emph{personal} to each fund or \emph{shared} by all.
+  \item A \textbf{long short-term memory network (LSTM)} \cite{HochreiterSchmidhuber1997} reads the last 22 days in order.
+  It has one layer of 32 units, is trained each year on all ten funds together, and averages three runs. Its settings were
+  fixed before the first run.
+\end{itemize}
+
+\subsection{Direction}
+
+Up and down days are forecast with logistic regression, a decision tree and bagged trees, which also use the
+fund's return over the last day, week and month. Nine rules, written down before seeing their results, are
+also tested. They combine a trend signal (200-day average, 50-day average or MACD) with forecast volatility. The best of them says ``down''
+only when the price is below its 200-day average \emph{and} volatility is high.
+
+Eight more rules of this kind were added
+after seeing the results of the first nine. They replace the 200-day average with another signal, such as the RSI, the
+Bollinger Bands or the news score, and their thresholds were fixed before running them. Prices rose on more than half of the days, so the baseline is not a coin toss but the forecast that the price always goes up.
+
+\subsection{Regimes, sector groups and backtest}
+
+To test the second hypothesis, $k$-means splits the days into calm and stressed ones, using the volatility of SPY, the VIX
+and the credit measure. Hierarchical clustering then groups the nine sectors by their sensitivity to the VIX.
+
+A small backtest asks whether the forecasts would have been useful. It compares buy and hold with two ideas: moving to
+cash when the rule above says ``down'', and \emph{volatility sizing}, which invests less when forecast volatility is above
+its one-year median. Each trade costs 0.05\% of the amount traded, and cash earns nothing.
+
+\subsection{No look-ahead, and one final test}
+
+Days are never shuffled. The forecasts for each year come from models trained on all earlier years, and scaling,
+PCA, clusters and mixes also use earlier years only. The years 2007 to 2018 are the \emph{development} period. Its
+results are flattering, because many ideas were tried on the same years. The years 2019 to 2025, which include the crash
+of 2020, are the \emph{final test}. They are used once, for a list of comparisons fixed beforehand. The LSTM and the
+backtest, planned in the project proposal, joined this list later, but before the test was run. So did a check of the LSTM
+with training from 1999 and from 2002.
+
+Two sets of forecasts are compared with a test in the spirit of Diebold and Mariano \cite{DieboldMariano1995}: is the
+average daily difference in squared error zero? The method of Newey and West \cite{NeweyWest1987} allows for the fact
+that neighbouring days resemble each other. The difference is first averaged over the ten funds, because they move together.
+Eight volatility comparisons are tested, so their $p$-values are multiplied by eight.
+
+% ==================================================================
+\section{The data set: its source, and how it was cleaned}
+\label{sec:data}
+
+The assets are SPY, a fund that follows the S\&P 500, and the nine original US sector funds, which were launched in December
+1998. The sample therefore starts in 1999. SPY replaces the index itself, whose opening price is unreliable in the
+early years. \Cref{tab:sources} lists the data.
+
+\begin{table}[tbp]
+\caption{The data and the day on which each series is used}
+\label{tab:sources}
+\centering\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Series & What it shows & Source & Used \\
+\midrule
+Ten funds & Prices and volumes & Yahoo Finance & Same day \\
+\midrule
+VIX & Fear in the options market & FRED (Cboe) & Same day \\
+Bond funds & Appetite for credit risk & Yahoo Finance & Same day \\
+Policy uncertainty & Political and economic doubt & FRED & Two weeks late \\
+News score & Tone of the press & San Francisco Fed & Two weeks late \\
+\midrule
+Baa credit spread & Tested, not kept & FRED (Moody's) & One day late \\
+\bottomrule
+\end{tabular}
+\tablenotes{Each series is used only from the day on which an investor could have known it. One day means one trading day.}
+\end{table}
+
+Each sentiment series shows something different, and together they give an idea of how investors see the overall market.
+The credit measure is the return of LQD, a fund of company bonds, minus that of IEF, a fund of US Treasuries, over 20 days.
+The fear and greed style index is inspired by the CNN index but is not a copy.
+
+\textbf{Publication delays.} The first values of policy uncertainty are heavily revised: in 16 archived versions, the
+typical change was 27\% after one day and 2.5\% after two weeks. The news file is updated weekly. Both are therefore used two
+weeks late. Without this delay, the gain of the four series would be 7.8\% instead of 8.3\%, so the
+results do not depend on it.
+
+\textbf{Cleaning.} The raw data has 67{,}910 rows, one for each fund and day. Removing the first 22 days, needed for the
+monthly average, leaves 67{,}690, and removing the last day, which has no next day, leaves 67{,}680. Two fund-days in early 1999
+show no price movement, so their variance has no logarithm. Removing the rows they affect leaves 67{,}642. Missing sentiment
+values, 53 days of the credit spread, are filled with the last published value, which is what an investor really knew on that
+day. The VIX and policy uncertainty enter in logarithms, because both have extreme peaks. The bond funds start in July
+2002, so the main models learn from August 2002 and miss most of the dot-com crash.
+\Cref{fig:vix} shows the VIX next to the past volatility of SPY.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{paper_fig1_volatility}
+  \caption{The VIX and the past volatility of SPY, 1999 to 2018. Both rise together in crises, but not perfectly. The
+  question is whether the difference helps to forecast.}
+  \label{fig:vix}
+\end{figure}
+
+% ==================================================================
+\section{The implementation}
+\label{sec:implementation}
+
+The code is written in Python with pandas, scikit-learn and TensorFlow. Thirteen notebooks run in order, one for each stage or
+topic, from the download to the figures. Each saves the files that the next ones load, and shared functions are in separate
+modules. The central function trains a model on all years before a given year, forecasts that year and moves on
+to the next one.
+
+Two checks protect against using future information. The function that loads the development data removes 2019 to 2025
+before anything else. With the VIX of the previous day, the average gain falls from 6.9\% to 3.0\% but stays
+positive for all ten funds.
+
+A full run takes about 40 minutes on a laptop, most of it for the LSTM and the final test. The raw data is not in the repository, because its licences do not
+clearly allow sharing, but the first notebook downloads it. The repository is at
+\url{https://github.com/J-Trochet/sentiment-sector-forecasting}.
+
+% ==================================================================
+\section{Results}
+\label{sec:results}
+
+All results are for the development years, 2007 to 2018, except those of \cref{sec:final}.
+
+\subsection{Volatility: the gain comes mainly from the VIX}
+\label{sec:volatility}
+
+\begin{table}[tbp]
+\caption{Volatility forecasts, 2007 to 2018, and the gain from the VIX in the final test}
+\label{tab:volatility}
+\centering\small\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{7}{c}{2007--2018} & 2019--2025 \\
+\cmidrule(lr){2-8}\cmidrule(l){9-9}
+ & \multicolumn{2}{c}{$R^2$ (\%)} & \multicolumn{5}{c}{Gain over past prices (\%)} & Gain (\%) \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-8}\cmidrule(l){9-9}
+Fund & Prices & + VIX & VIX & All four & PCA & Shared & Personal & VIX \\
+\midrule
+S\&P 500 & 59.5 & 64.4 & 12.1 & 14.4 & 0.9 & 15.8 & 16.6 & 7.5 \\
+Materials & 62.2 & 65.4 & 8.4 & 10.1 & 2.0 & 10.0 & 5.3 & 5.9 \\
+Energy & 60.1 & 61.4 & 3.2 & 4.6 & 0.1 & 5.6 & 5.0 & 2.8 \\
+Financials & 66.9 & 70.0 & 9.3 & 10.9 & 2.0 & 12.0 & 9.7 & 6.7 \\
+Industrials & 58.0 & 61.5 & 8.4 & 8.9 & 0.3 & 9.4 & 8.3 & 8.2 \\
+Technology & 52.3 & 55.4 & 6.5 & 7.5 & 0.1 & 9.7 & 7.5 & 7.6 \\
+Consumer staples & 49.1 & 51.4 & 4.6 & 7.1 & $-$0.2 & 5.9 & 5.1 & 5.0 \\
+Utilities & 51.8 & 52.9 & 2.4 & 3.6 & $-$0.1 & 3.4 & 1.5 & 4.8 \\
+Health care & 50.3 & 52.6 & 4.7 & 5.9 & $-$0.6 & 7.9 & 8.0 & 6.2 \\
+Consumer discret. & 61.2 & 64.7 & 9.0 & 10.0 & 1.5 & 11.0 & 9.4 & 5.3 \\
+\midrule
+Average & 57.1 & 60.0 & 6.9 & 8.3 & 0.6 & 9.1 & 7.6 & 6.0 \\
+\bottomrule
+\end{tabular}
+\tablenotes{$R^2$ compares a model with the historical mean. ``All four'' adds the four sentiment series, and ``PCA'' their
+single index. The mixes are chosen each year from earlier years. The last column belongs to the final test (\cref{sec:final}).}
+\end{table}
+
+Adding the VIX to past prices removes 6.9\% of the squared error on average (\cref{tab:volatility} and \cref{fig:sectors}). The gain is positive
+for all ten funds, and in at least 8 of the 12 years for each of them. All four series together reach 8.3\%, and ridge
+regression changes little. The PCA index almost removes the gain (0.6\%), probably because it keeps what the series
+have in common and not what is most useful to forecast. Without the VIX, the index brings no gain at all ($-$0.4\%). This
+covers only one way of combining the other three series, but it suggests that the gain comes mainly from the VIX.
+
+The shared mix does best, with 9.1\%, against 7.6\% for the personal mixes. Choosing a mix for each fund seems to add
+noise: over 12 years, each fund used about eight different mixes on average. Sentiment is a useful part of the shared mix, whose error is 5.7\% lower than
+without it (\cref{tab:comparisons}, line 5).
+
+The LSTM does not improve on linear regression. With the same inputs, its error is 11.1\% larger on average and larger for all ten funds,
+although the difference is not significant after correction ($p = 0.34$). Most of the gap comes from 2008. The network had learned from calmer years.
+
+After this result was seen, both models were also trained from 1999 as a side check, with past volatility and the VIX only. The LSTM then
+gains 8.7\% over past prices and linear regression 8.3\%, against 4.1\% and 6.9\% when training starts in 2002. The small lead
+of the LSTM was not tested for significance, but the network seems to need a past crash to learn from.
+
+\subsection{The most sensitive sectors}
+\label{sec:sectors}
+
+The VIX helps most for financials, consumer discretionary, materials and industrials, and least for energy and utilities. The
+clustering in \cref{fig:sectors} finds a sensitive group, a middle one (consumer staples and health care) and a less sensitive one (energy and utilities).
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{paper_fig2_sectors}
+  \caption{Sensitivity to the VIX, 2007 to 2018. (a) Squared error removed by adding the VIX to past prices. (b) Sectors that
+  join close to the right-hand side react alike. The dashed line cuts the tree into three groups.}
+  \label{fig:sectors}
+\end{figure}
+
+This only partly agrees with the intuition of \cref{sec:introduction}. Technology is in the sensitive group, but its gain of 6.5\% is close to the
+average, and consumer staples react more than energy and utilities. One possible explanation is that energy and utilities
+are necessities, whose consumption follows seasons and economic cycles more than mood. They are less sensitive to this
+measure of sentiment, which does not mean that they ignore it. Oil prices and oil volatility were also tried for the energy
+fund, but they did not improve its forecasts.
+
+The second hypothesis is not clearly supported. On average, the VIX removes 7.2\% of the error on calm days and 6.1\% on
+stressed days. The gain is larger under stress for only three funds: energy, utilities and health care.
+
+\subsection{Direction: nothing beats ``always up'' on average}
+\label{sec:direction}
+
+\begin{table}[tbp]
+\caption{Forecasts of up and down days, average of ten funds, in \%}
+\label{tab:direction}
+\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{2007--2018} & 2019--2025 \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-5}
+Method & Accuracy & Minus ``up'' & AUC & Accuracy \\
+\midrule
+Always ``up'' (baseline) & 53.4 & 0.0 & 50.0 & 53.9 \\
+\midrule
+Logistic regression, past prices & 53.0 & $-$0.4 & 51.2 & 53.4 \\
+Logistic regression, + VIX & 52.8 & $-$0.5 & 51.1 & 53.3 \\
+Logistic regression, + all sentiment & 52.7 & $-$0.7 & 50.7 & 53.4 \\
+Decision tree, + VIX & 52.2 & $-$1.2 & 50.1 & -- \\
+Bagged trees, + VIX & 52.1 & $-$1.3 & 50.8 & -- \\
+Mix chosen for each fund & 53.1 & $-$0.3 & 50.3 & 53.6 \\
+\midrule
+Rule chosen each year & 53.0 & $-$0.4 & -- & -- \\
+200-day average and volatility rule & 52.7 & $-$0.7 & -- & 52.7 \\
+Decision tree on the rules' signals & 51.8 & $-$1.5 & -- & 53.6 \\
+\bottomrule
+\end{tabular}
+\tablenotes{``Minus up'' is the difference from always saying ``up'', in percentage points. AUC is 50 for a coin toss. A dash
+means not applicable or not part of the final test. With the other inputs, the two tree methods score 52.0\% to 52.2\%.}
+\end{table}
+
+Always saying ``up'' is right on 53.4\% of days, because markets rose over these years. No method does better on average, and
+adding sentiment does not help (\cref{tab:direction}). The rules based on MACD, at 49.3\% to 51.5\%, do about as well as picking
+``up'' or ``down'' at random. When each fund can choose its rule on all data up to 2018, nine of the ten choose ``always
+up'' itself. This is consistent with a market in which public information is already in the price: if tomorrow's direction were
+easy to read, investors would act today.
+
+The eight rules added later do not change this. They are right on 51.1\% to 52.9\% of days, so none of the 17 rules
+beats ``always up'' on average. Four of the eight are significantly worse after correction: those based on the RSI, the VIX,
+the fear and greed index, and falling days with high volume.
+
+\subsection{From better forecasts to better trades}
+\label{sec:backtest}
+
+\begin{table}[tbp]
+\caption{Backtest after costs, 2007 to 2018, average of ten funds}
+\label{tab:backtest}
+\centering\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Strategy & Return & Volatility & Ratio & Funds & Largest loss \\
+\midrule
+Buy and hold & 9.0 & 22.0 & 0.45 & -- & $-$54.7 \\
+200-day and volatility rule & 7.7 & 14.3 & 0.55 & 7 & $-$25.7 \\
+Volatility sizing, with sentiment & 7.2 & 16.0 & 0.49 & 8 & $-$43.1 \\
+Volatility sizing, without sentiment & 8.2 & 16.1 & 0.55 & 10 & $-$41.1 \\
+\bottomrule
+\end{tabular}
+\tablenotes{Return and volatility are in \% per year, and the ratio divides one by the other. ``Funds'' counts the funds with
+a better ratio than buy and hold. The largest loss is from a peak, in \%.}
+\end{table}
+
+Every active strategy earns less than buy and hold, but takes less risk (\cref{tab:backtest}). The 200-day and volatility rule cuts
+the largest loss by more than half. Sentiment does not help here: volatility sizing has a lower ratio with sentiment than
+without it, in all ten funds. These results depend heavily on 2008, come from the years on which the rule was chosen, and were not
+tested for significance.
+
+\subsection{Robustness}
+\label{sec:robustness}
+
+A first version used the Baa credit spread and learned from 1999. The spread was replaced with the bond
+funds \emph{after} seeing development results: added to the VIX, the bond funds bring the gain to 8.1\%, while the spread lowers it to 5.1\%. What the
+bond funds add to the VIX is not significant after correction ($p = 0.19$). The price is a shorter history. In 2008 and 2009, the
+VIX model trained from 1999 makes 5.6\% less error than the one trained from 2002, so having seen one crash seems to help with
+the next. From 2013 to 2018, the two are close, with gains of 9.3\% and 8.8\%.
+
+\subsection{The final test, 2019 to 2025}
+\label{sec:final}
+
+\begin{table}[tbp]
+\caption{The eight volatility comparisons}
+\label{tab:comparisons}
+\centering\small\setlength{\tabcolsep}{3.3pt}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{2007--2018} & \multicolumn{3}{c}{2019--2025} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Model & Compared with & Gain & Funds & $p\times 8$ & Gain & Funds & $p\times 8$ \\
+\midrule
+1. VIX & past prices & 6.9 & 10 & $<$0.001 & 6.0 & 10 & $<$0.001 \\
+2. VIX + bond funds & VIX & 1.4 & 10 & 0.193 & 0.1 & 6 & 1.000 \\
+3. All four series & past prices & 8.3 & 10 & $<$0.001 & 6.3 & 10 & $<$0.001 \\
+4. Fear and greed index & past prices & 1.0 & 9 & 0.123 & 2.1 & 10 & $<$0.001 \\
+5. Shared mix & same, no sentiment & 5.7 & 10 & $<$0.001 & 4.3 & 10 & 0.001 \\
+6. Personal mixes & same, no sentiment & 4.5 & 10 & $<$0.001 & 4.6 & 10 & $<$0.001 \\
+7. Personal mixes & shared mix & $-$1.6 & 2 & 0.050 & 0.0 & 4 & 1.000 \\
+8. LSTM & linear regression & $-$11.1 & 0 & 0.342 & 1.5 & 7 & 0.451 \\
+\bottomrule
+\end{tabular}
+\tablenotes{``Gain'' is the average over ten funds, in \%, and ``Funds'' counts how many improve. The $p$-values use all funds
+together. Those of 2007 to 2018 are too optimistic, because the models were chosen on these years. In the final test, the
+mixes are fixed on data up to 2018.}
+\end{table}
+
+The final test was run once, and nothing was changed afterwards. \Cref{tab:comparisons} shows the eight comparisons fixed
+beforehand. These years were harder to forecast: past prices alone reach an $R^2$ of 47.1\%, against 57.1\% before.
+
+\textbf{Volatility.} The main result holds. The VIX removes 6.0\% of the squared error on average, against 6.9\% in the
+development years. The gain is positive for all ten funds and significant after correction. All four series together reach
+6.3\%, so the VIX again does most of the work, and the bond funds add almost nothing to it (0.1\%). The PCA index gains
+0.1\% with the VIX and $-$0.3\% without it. Both kinds of mixes do
+better with sentiment than without it, but the personal mixes are no better than the shared one. The fear and greed index,
+which was not significant in development, now removes 2.1\% of the error and is significant.
+
+\textbf{LSTM.} The error of the LSTM is 1.5\% smaller than that of linear regression, but the difference is not significant
+($p = 0.45$). Its poor result in the development years does not return, and neither model is clearly better. With past
+volatility and the VIX only, the LSTM gains 8.7\% over past prices when it is trained from 2002 and 9.5\% when it is trained
+from 1999. Linear regression gains 6.0\% in both cases. The gap between the two models was not tested in this check.
+
+\textbf{Sectors.} The order of the sectors is only partly the same (last column of \cref{tab:volatility}). The rank
+correlation between the two periods is 0.6, but with only nine sectors its $p$-value is 0.09, so the ranking is not clearly stable.
+Industrials (8.2\%), technology (7.6\%) and financials (6.7\%) now gain most from the VIX. Energy (2.8\%) and utilities
+(4.8\%) are again the least sensitive, followed by consumer staples (5.0\%). Consumer discretionary falls from 9.0\% to
+5.3\%, and from second to sixth of the nine sectors. Technology moves from fifth to second place,
+which is closer to the intuition of \cref{sec:introduction}. That intuition was written down after the results of 2007 to
+2018 were known, so this is not a confirmed prediction.
+
+\textbf{Stressed markets.} On stressed days, 40\% of the total, the VIX removes 8.9\% of the error on average, against 3.8\%
+on calm days. The gain is larger under stress for all ten funds, which is the opposite of the development years. This split
+was not one of the comparisons fixed beforehand and was not tested, so it is only an observation.
+
+\textbf{Direction.} Always saying ``up'' is right on 53.9\% of days, and again no method does better on average
+(\cref{tab:direction}). Two comparisons were fixed beforehand. The 200-day and volatility rule reaches 52.7\% and the
+decision tree 53.6\%. Neither gap is significant after correction ($p = 0.08$ and $p = 0.60$).
+
+\begin{table}[tbp]
+\caption{Backtest after costs, 2019 to 2025, average of ten funds}
+\label{tab:backtestfinal}
+\centering\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Strategy & Return & Volatility & Ratio & Funds & Largest loss \\
+\midrule
+Buy and hold & 15.8 & 22.6 & 0.70 & -- & $-$38.1 \\
+200-day and volatility rule & 9.6 & 15.7 & 0.59 & 4 & $-$26.1 \\
+Volatility sizing, with sentiment & 12.6 & 16.1 & 0.79 & 9 & $-$25.5 \\
+Volatility sizing, without sentiment & 13.1 & 16.1 & 0.82 & 10 & $-$25.0 \\
+\bottomrule
+\end{tabular}
+\tablenotes{The columns are those of \cref{tab:backtest}.}
+\end{table}
+
+\textbf{Backtest.} The advantage of the 200-day and volatility rule does not hold (\cref{tab:backtestfinal}). Its ratio of
+0.59 is below the 0.70 of buy and hold, although its largest loss is still smaller. Volatility sizing again has a better
+ratio than buy and hold and a lower return. Sentiment again does not help: the ratio is 0.79 with it and 0.82 without it.
+These differences were not tested for significance.
+
+% ==================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Sentiment, approximated mainly by the VIX, helps to forecast \emph{how much} prices move, but not \emph{which way}. This holds
+on years that played no part in building the models. The VIX does most of the work, and a neural network does not clearly
+improve on linear regression.
+
+The answers to the other two hypotheses are less clear. In stressed markets, the VIX helped less than on calm days in the
+development years, but more in the final test. Sectors do seem to differ: energy and utilities gain least in both periods,
+while financials are among the three most sensitive sectors in both. The rest of the order changes, and the differences
+between sectors were not tested.
+
+For an investor, the VIX can therefore help to judge the risk of the next day, but not to choose between buying and selling.
+Even for risk, the benefit is limited: in a simple backtest, the better forecasts did not lead to better trades in either period.
+
+The results have limits:
+\begin{itemize}
+  \item The VIX measures expected volatility as well as fear, so the gains do not show that mood causes volatility.
+  \item The VIX is calculated until 15 minutes after the stock market closes, so a small part of its gain may come from news
+  that the closing prices of the funds do not yet contain.
+  \item The main models have not learned from most of the dot-com crash.
+  \item Many ideas were tried on the development years, so only the final test gives a fair picture. It covers seven years,
+  which include the unusual crash of 2020.
+  \item The test used here tends to be too cautious when one model contains the other, as in the comparisons with past prices. The
+  usual alternative, the test of Clark and West \cite{ClarkWest2007}, was not run.
+  \item The news and policy series may have been revised since they were first published.
+  \item The backtest is simple and is not evidence of a profitable strategy.
+\end{itemize}
+
+Two extensions seem most useful. The first is to compare sentiment with company fundamentals, because this paper only
+compares it with past prices. The second is to add the put/call ratio. The free Cboe files end in October 2019, and the exchange's
+terms require written consent to build an index from its data, so it could not be used here.
+
+% ==================================================================
+\appendix
+\section{AI Tools Declaration}
+\label{sec:tools}
+
+This project involved the use of artificial intelligence tools. The only tool used was Claude (Anthropic), for the following purposes:
+\begin{itemize}
+  \item \textbf{Code development:} writing, debugging and optimising the Python code for data download, cleaning, exploration and model development.
+  \item \textbf{Data analysis:} guidance on exploratory analysis, the construction of indicators, model selection and the interpretation of results.
+  \item \textbf{Methodology design:} consultation on suitable statistical and machine learning methods for financial time series.
+  \item \textbf{Paper writing:} help with the structure, the description of the methods and results, and academic wording.
+  \item \textbf{Troubleshooting:} diagnosing and solving technical problems when running the notebooks.
+\end{itemize}
+
+The final choice of methods, the interpretation of the results and the conclusions are the author's own. The author has reviewed
+the work and takes full responsibility for its content.
+
+The notebooks follow the pattern of these course demonstrations:
+\begin{itemize}
+  \item Lecture 4: \texttt{k-fold\_cross\_validation.py} and \texttt{ridge\_regression.py}
+  \item Lecture 6: \texttt{majority.py} and \texttt{bagging.py}
+  \item Lecture 8: \texttt{05\_RNN\_intro}
+  \item Lecture 12: \texttt{k\_means\_car.py} and \texttt{HAC\_example.py}
+\end{itemize}
+
+\bibliographystyle{siamplain}
+\bibliography{references}
+\end{document}
