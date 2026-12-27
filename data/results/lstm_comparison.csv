@@ -1,0 +1,2 @@
+comparison,average gain %,funds improved,funds significant alone (p x 10 < 0.05),"all funds together, p",p x 1
+"8. LSTM, against linear regression with the same inputs",-11.101667164533172,0,0,0.04275706787822661,0.04275706787822661
