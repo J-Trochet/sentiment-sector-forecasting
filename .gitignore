@@ -218,3 +218,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Raw data: licences do not clearly allow sharing, code/01_get_data.ipynb downloads it
+data/raw/
+data/processed/
+
+# Results and figures are produced by the notebooks. Only the saved results of the two slow
+# notebooks (11 and 12) are kept, so that the quick run can use them
+data/*.csv
+data/results/*
+!data/results/lstm_*.csv
+!data/results/final_volatility.csv
+!data/results/final_pooled_tests.csv
+!data/results/final_direction.csv
+!data/results/final_rules_direction.csv
+!data/results/final_backtest.csv
+figures/
